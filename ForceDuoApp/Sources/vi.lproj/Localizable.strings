@@ -28,6 +28,7 @@
 "%lld pending changes" = "%lld thay đổi đang chờ";
 "%lld apps selected" = "%lld app được chọn";
 "Apply" = "Áp dụng";
+"Select" = "Chọn";
 "Done" = "Hoàn tất";
 "Close" = "Xong";
 "No log yet." = "Chưa có nhật ký.";
@@ -36,7 +37,7 @@
 "Credits" = "Ghi công";
 "Sandbox escape for iOS 15.0 – 27.3 by Simon Münch (lostfnm), licensed under GPL-3.0." = "Sandbox escape cho iOS 15.0 – 27.3 của Simon Münch (lostfnm), cấp phép GPL-3.0.";
 "Sandbox extension PoC by Taj C (forcequit), licensed under GPL-3.0." = "PoC sandbox extension của Taj C (forcequit), cấp phép GPL-3.0.";
-"Revert pending" = "Chờ trả về SDK cũ";
+"Restorable" = "Có thể khôi phục";
 "If an app has not changed after the restart, open Force Duo and apply again." = "Nếu sau khi khởi động lại app vẫn chưa đổi, hãy mở Force Duo và áp dụng lại.";
 "Revert to legacy SDK" = "Trả về SDK cũ";
 "Keep SDK %@" = "Giữ SDK %@";
@@ -66,3 +67,8 @@
 "Copy" = "Sao chép";
 "If something does not work, send this text to the developer. It contains short codes only, no personal data." = "Nếu có gì không chạy, hãy gửi đoạn này cho nhà phát triển. Nó chỉ gồm các mã ngắn, không có dữ liệu cá nhân.";
 "This copy of Force Duo was signed without App Groups. Sign it again with App Groups enabled (code %@)." = "Bản Force Duo này được ký mà không có App Groups. Hãy ký lại với App Groups được bật (mã %@).";
+"Save" = "Lưu";
+"Invalid version" = "Phiên bản không hợp lệ";
+"Versions from 27.0 to %@ are accepted. New writes use this target." = "Chấp nhận phiên bản từ 27.0 đến %@. Lần ghi mới dùng đích này.";
+"Enter a version from 27.0 to %@, like 27.1 or 27.3.1." = "Nhập phiên bản từ 27.0 đến %@, ví dụ 27.1 hoặc 27.3.1.";
+"Cancel" = "Hủy";

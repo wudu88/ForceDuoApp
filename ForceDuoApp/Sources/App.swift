@@ -87,21 +87,33 @@ struct ForceDuoApp: App {
 
 struct RootView: View {
     @Environment(AppCatalog.self) private var catalog
-    @Environment(\.horizontalSizeClass) private var sizeClass
-    @State private var filter: AppFilter? = .legacy
-    @State private var column: NavigationSplitViewColumn = .detail
-    @State private var visibility: NavigationSplitViewVisibility = .automatic
+    @AppStorage("FDAppLanguage") private var language = "zh-Hans"
+    @State private var filter: AppFilter = .legacy
+    @State private var tab = 0
 
     var body: some View {
-        NavigationSplitView(columnVisibility: $visibility, preferredCompactColumn: $column) {
-            Sidebar(filter: $filter)
-                .navigationSplitViewColumnWidth(min: 280, ideal: 320, max: 380)
-        } detail: {
+        TabView(selection: $tab) {
             NavigationStack {
-                AppListView(filter: filter ?? .all, filterBinding: $filter)
+                AppListView(filter: $filter, language: $language)
             }
+            .tabItem { Label("Apps", systemImage: "square.grid.2x2") }
+            .tag(0)
+            NavigationStack {
+                OverviewView(filter: $filter, tab: $tab, language: $language)
+            }
+            .tabItem { Label("Overview", systemImage: "iphone.gen3.radiowaves.left.and.right") }
+            .tag(1)
         }
-        .navigationSplitViewStyle(.balanced)
+        .environment(\.locale, Locale(identifier: language))
+        .id(language)
+        .simultaneousGesture(
+            DragGesture(minimumDistance: 60)
+                .onEnded { value in
+                    guard abs(value.translation.width) > abs(value.translation.height) * 2 else { return }
+                    if value.translation.width < -60 { tab = min(tab + 1, 1) }
+                    if value.translation.width > 60 { tab = max(tab - 1, 0) }
+                }
+        )
         .alert("Error", isPresented: Binding(get: { catalog.errorMessage != nil }, set: { if !$0 { catalog.errorMessage = nil } })) {
             Button("OK", role: .cancel) {}
         } message: {
@@ -113,31 +125,77 @@ struct RootView: View {
     }
 }
 
-// MARK: - Sidebar (visible beside the list when the Duo is unfolded)
 
-struct Sidebar: View {
+/// Language switcher, styled after YueDu's import bar button
+/// (MakeImportBarItem): plain, no background, globe + text, fixed
+/// 76x36 so the system keeps it in the title row. Shared by both tabs.
+struct LanguageMenuButton: View {
+    @Binding var language: String
+    var body: some View {
+        Menu {
+            Picker("Language", selection: $language) {
+                Text(verbatim: "简体中文").tag("zh-Hans")
+                Text(verbatim: "English").tag("en")
+                Text(verbatim: "Tiếng Việt").tag("vi")
+            }
+        } label: {
+            HStack(spacing: 4) {
+                Image(systemName: "globe")
+                Text(verbatim: language == "zh-Hans" ? "中文" : language == "vi" ? "VI" : "EN")
+            }
+            .foregroundStyle(.primary)
+            .padding(.horizontal, 6)
+            .padding(.vertical, 4)
+            .frame(width: 76, height: 36)
+            .contentShape(Rectangle())
+            .fixedSize()
+        }
+        .buttonStyle(.plain)
+        .labelStyle(.titleAndIcon)
+    }
+}
+
+// MARK: - Overview tab
+
+struct OverviewView: View {
     @Environment(AppCatalog.self) private var catalog
-    @Binding var filter: AppFilter?
+    @Binding var filter: AppFilter
+    @Binding var tab: Int
+    @Binding var language: String
+    @State private var showTargetPicker = false
 
     var body: some View {
-        List(selection: $filter) {
+        List {
             Section {
-                HeaderCard()
+                HeaderCard(filter: $filter, tab: $tab)
                     .listRowInsets(EdgeInsets())
                     .listRowBackground(Color.clear)
-            }
-            Section("Filters") {
-                ForEach(AppFilter.allCases) { item in
-                    NavigationLink(value: item) {
-                        Label(item.title, systemImage: item.symbol)
-                            .badge(catalog.count(item))
-                    }
-                }
             }
             Section("Device") {
                 LabeledContent("Model", value: FDEngine.deviceModel())
                 LabeledContent("iOS", value: UIDevice.current.systemVersion)
-                LabeledContent("Target SDK", value: SDKVersion.target.description)
+                LabeledContent("Target SDK") {
+                    Button {
+                        showTargetPicker = true
+                    } label: {
+                        HStack(spacing: 4) {
+                            Text(catalog.targetSDK.description).foregroundStyle(.blue)
+                            Image(systemName: "chevron.right")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.tertiary)
+                        }
+                    }
+                    .popover(isPresented: $showTargetPicker,
+                             attachmentAnchor: .rect(.bounds),
+                             arrowEdge: .trailing) {
+                        TargetSDKPicker(current: catalog.targetSDK) { value in
+                            if let valid = SDKVersion(validating: value.description) {
+                                catalog.targetSDK = valid
+                            }
+                        }
+                        .presentationCompactAdaptation(.popover)
+                    }
+                }
                 NavigationLink("Report for the developer") { LogView() }
                 NavigationLink("Apply without restarting") {
                     ScrollView { LiveApplySection().padding() }.navigationTitle("Without restarting")
@@ -162,11 +220,92 @@ struct Sidebar: View {
             }
         }
         .navigationTitle("Force Duo")
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) { LanguageMenuButton(language: $language) }
+                .sharedBackgroundVisibility(.hidden)
+        }
+    }
+}
+
+/// Pick a target SDK from the real release sequence, 27.0 through the
+/// current system version. Known point releases are listed; the upper
+/// bound and the x.y steps are generated from the running system, so
+/// a system upgrade extends the list automatically.
+struct TargetSDKPicker: View {
+    let current: SDKVersion
+    let onPick: (SDKVersion) -> Void
+    @Environment(\.dismiss) private var dismiss
+
+    static var choices: [SDKVersion] {
+        let system = SDKVersion.system
+        var set: Set<SDKVersion> = [
+            SDKVersion(major: 27, minor: 0, patch: 0),
+            SDKVersion(major: 27, minor: 1, patch: 0),
+            SDKVersion(major: 27, minor: 2, patch: 0),
+            SDKVersion(major: 27, minor: 2, patch: 1),
+            SDKVersion(major: 27, minor: 3, patch: 0),
+            SDKVersion(major: 27, minor: 3, patch: 1),
+        ]
+        if system.major >= 27 {
+            for minor in 0...max(system.minor, 0) {
+                set.insert(SDKVersion(major: system.major, minor: minor, patch: 0))
+            }
+            if system.patch > 0 {
+                for patch in 1...system.patch {
+                    set.insert(SDKVersion(major: system.major, minor: system.minor, patch: patch))
+                }
+            }
+            set.insert(system)
+        }
+        return set.filter { $0 >= SDKVersion(major: 27, minor: 0, patch: 0) && $0 <= system }.sorted()
+    }
+
+    // Compact popover table copied from YingKu's site switcher
+    // (SitePopoverVC): 38pt rows, 24pt left inset, 15pt text, blue
+    // semibold checkmark at the right for the current item, tap to
+    // pick and dismiss. No title, no footer.
+    var body: some View {
+        List {
+            ForEach(Self.choices, id: \.self) { version in
+                Button {
+                    dismiss()
+                    onPick(version)
+                } label: {
+                    HStack(spacing: 0) {
+                        Text(verbatim: version.description)
+                            .font(.system(size: 15))
+                            .foregroundStyle(.primary)
+                        Spacer()
+                        if version == current {
+                            Image(systemName: "checkmark")
+                                .font(.system(size: 15, weight: .semibold))
+                                .foregroundStyle(.blue)
+                                .frame(width: 20)
+                        }
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .listRowInsets(EdgeInsets(top: 0, leading: 24, bottom: 0, trailing: 12))
+                .listRowBackground(Color.clear)
+            }
+        }
+        .listStyle(.plain)
+        .scrollDisabled(true)
+        .environment(\.defaultMinListRowHeight, 38)
+        .frame(width: 200, height: 38 * CGFloat(Self.choices.count))
     }
 }
 
 struct HeaderCard: View {
     @Environment(AppCatalog.self) private var catalog
+    @Binding var filter: AppFilter
+    @Binding var tab: Int
+
+    private func open(_ item: AppFilter) {
+        filter = item
+        tab = 0
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -176,58 +315,111 @@ struct HeaderCard: View {
                     .foregroundStyle(.tint)
                 VStack(alignment: .leading) {
                     Text("The iOS 27 look for every app").font(.headline)
-                    Text("Force SDK \(SDKVersion.target.description) for apps built with an older one").font(.caption).foregroundStyle(.secondary)
+                    Text("Force SDK \(catalog.targetSDK.description) for apps built with an older one").font(.caption).foregroundStyle(.secondary)
                 }
             }
             HStack(spacing: 8) {
-                StatPill(value: catalog.count(.legacy), title: "Legacy SDK", tint: .blue)
-                StatPill(value: catalog.count(.forced), title: "Enabled", tint: .green)
-                StatPill(value: catalog.count(.native), title: "Native", tint: .secondary)
+                StatPill(value: catalog.count(.all), title: AppFilter.all.title, tint: .primary) { open(.all) }
+                StatPill(value: catalog.count(.legacy), title: AppFilter.legacy.title, tint: .blue) { open(.legacy) }
+                StatPill(value: catalog.count(.forced), title: AppFilter.forced.title, tint: .green) { open(.forced) }
+                StatPill(value: catalog.count(.native), title: AppFilter.native.title, tint: .secondary) { open(.native) }
             }
         }
-        .padding(16)
+        .padding(.horizontal, 8)
+        .padding(.bottom, 8)
+        .padding(.top, 16)
         .frame(maxWidth: .infinity, alignment: .leading)
         .glassEffect(.regular, in: .rect(cornerRadius: 24))
+        .contentShape(.rect(cornerRadius: 24))
+        .onTapGesture { tab = 0 }
         .padding(.vertical, 6)
     }
 }
 
 struct StatPill: View {
     let value: Int, title: LocalizedStringKey, tint: Color
+    let action: () -> Void
     var body: some View {
-        VStack(spacing: 2) {
-            Text("\(value)").font(.title3.bold().monospacedDigit()).foregroundStyle(tint)
-            Text(title).font(.caption2).foregroundStyle(.secondary)
+        Button(action: action) {
+            VStack(spacing: 2) {
+                Text("\(value)").font(.title3.bold().monospacedDigit()).foregroundStyle(tint)
+                Text(title).font(.caption2).foregroundStyle(.secondary)
+                    .lineLimit(1).minimumScaleFactor(0.8)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 8)
+            .glassEffect(.regular.tint(tint.opacity(0.12)), in: .rect(cornerRadius: 14))
+            .contentShape(.rect(cornerRadius: 14))
         }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 8)
-        .glassEffect(.regular.tint(tint.opacity(0.12)), in: .rect(cornerRadius: 14))
+        .buttonStyle(.plain)
     }
 }
 
 // MARK: - App list
 
+/// Search placement by form. Always-drawer forms pass the placement
+/// explicitly; wide portrait passes none, keeping the system default
+/// (automatic) behaviour exactly as before round 15: explicit
+/// .automatic there left neither field nor button after scrolling
+/// (round 19 screenshot), default placement collapses correctly.
+private struct SearchableByForm: ViewModifier {
+    @Binding var search: String
+    @Binding var presented: Bool
+    let alwaysDrawer: Bool
+    func body(content: Content) -> some View {
+        if alwaysDrawer {
+            content.searchable(text: $search, isPresented: $presented,
+                               placement: .navigationBarDrawer(displayMode: .always),
+                               prompt: Text("Search apps or bundle IDs"))
+        } else {
+            content.searchable(text: $search, isPresented: $presented,
+                               prompt: Text("Search apps or bundle IDs"))
+        }
+    }
+}
+
 struct AppListView: View {
     @Environment(AppCatalog.self) private var catalog
-    @Environment(\.horizontalSizeClass) private var sizeClass
-    let filter: AppFilter
-    @Binding var filterBinding: AppFilter?
+    @Binding var filter: AppFilter
+    @Binding var language: String
     @State private var search = ""
+    @State private var searchPresented = false
+    @State private var scrolledPastSearchField = false
+    @State private var viewSize = CGSize.zero
     @State private var confirm = false
     @State private var confirmStuck = false
+    @State private var trailingSafeInset: CGFloat = 0
+
+    /// Wide portrait = inner screen upright (iPad-like width), the
+    /// one form where the system collapses the search field into
+    /// its own toolbar button.
+    private var isWidePortrait: Bool {
+        viewSize.height > viewSize.width && viewSize.width >= 600
+    }
+    /// Outer screen and inner landscape: drawer-always, so the field
+    /// is expanded by default on open instead of folded away until
+    /// pull-down (device screenshot round 21). Inner portrait keeps
+    /// automatic: drawer-always there stayed pinned as a floating
+    /// layer over the scrolled list (probe round 18).
+    private var usesAlwaysDrawer: Bool { !isWidePortrait }
+    /// Drawer-always does not collapse on scroll: the field stays
+    /// visible, so a custom magnifier would duplicate it. The only
+    /// automatic form (wide portrait) collapses into the system's
+    /// own toolbar button. So no form needs the custom button now;
+    /// the gate stays explicit in case placement rules change.
+    private var showsCustomSearchButton: Bool {
+        return scrolledPastSearchField && !searchPresented && !isWidePortrait
+            && !usesAlwaysDrawer
+    }
 
     var body: some View {
         let items = catalog.apps(for: filter, search: search)
         List {
-            if sizeClass == .compact {
-                Section {
-                    Picker("Filters", selection: Binding(get: { filter }, set: { filterBinding = $0 })) {
-                        ForEach(AppFilter.allCases) { Text($0.title).tag($0) }
-                    }
-                    .pickerStyle(.segmented)
+            Section {
+                FilterCapsule(filter: $filter)
                     .listRowBackground(Color.clear)
-                    .listRowInsets(EdgeInsets())
-                }
+                    .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
+                    .listRowSeparator(.hidden)
             }
             if catalog.loading && catalog.apps.isEmpty {
                 HStack { Spacer(); ProgressView("Reading the app list…"); Spacer() }
@@ -243,23 +435,54 @@ struct AppListView: View {
                         AppRow(app: app)
                     }
                 } footer: {
-                    Text("Turn an app on to force SDK \(SDKVersion.target.description). Turn a forced app off to restore its original SDK. Touch and hold an app that is stuck on SDK \(SDKVersion.target.description) to send it back to the legacy SDK.")
+                    Text("Turn an app on to force SDK \(catalog.targetSDK.description). Turn a forced app off to restore its original SDK. Touch and hold an app that is stuck on SDK \(catalog.targetSDK.description) to send it back to the legacy SDK.")
                 }
             }
         }
         .contentMargins(.bottom, 90, for: .scrollContent)
-        .navigationTitle(filter.title)
-        .searchable(text: $search, prompt: Text("Search apps or bundle IDs"))
+        .listSectionSpacing(16)
+        .navigationTitle("Apps")
+        // Placement by form, one geometry truth (isWidePortrait):
+        // outer / inner landscape drawer-always so the field is
+        // expanded on open (automatic folded it until pull-down,
+        // round 21 screenshot); inner portrait system default
+        // (automatic), where always pinned the field over the
+        // scrolled list (probe round 18). No title display mode.
+        .modifier(SearchableByForm(search: $search,
+                                   presented: $searchPresented,
+                                   alwaysDrawer: usesAlwaysDrawer))
+        .onScrollGeometryChange(for: Bool.self) { g in
+            g.contentOffset.y + g.contentInsets.top > 72
+        } action: { _, v in
+            scrolledPastSearchField = v
+        }
+        .onGeometryChange(for: CGSize.self) { $0.size } action: { viewSize = $0 }
         .refreshable { await catalog.reload() }
         .toolbar {
+            // Trailing, not leading: with a large title, SwiftUI puts
+            // leading items on their own row above the title, outside
+            // the title bar. YueDu's import button lives in the title
+            // row on the trailing side; the fixed wide frame keeps it
+            // there instead of sinking into the Duo right rail.
+            ToolbarItem(placement: .topBarTrailing) { LanguageMenuButton(language: $language) }
+            .sharedBackgroundVisibility(.hidden)
+            ToolbarSpacer(.fixed, placement: .topBarTrailing)
+            if showsCustomSearchButton {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button {
+                        searchPresented = true
+                    } label: {
+                        Image(systemName: "magnifyingglass")
+                    }
+                }
+                ToolbarSpacer(.fixed, placement: .topBarTrailing)
+            }
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
-                    Button("Select all legacy apps", systemImage: "checklist") { catalog.selectAllLegacy() }
-                    Button("Deselect all", systemImage: "xmark.circle") { catalog.deselectAll() }
                     if !catalog.unknownTargetApps.isEmpty {
-                        Button("Revert apps stuck on SDK \(SDKVersion.target.description)…", systemImage: "clock.arrow.circlepath") { confirmStuck = true }
+                        Button("Revert apps stuck on SDK \(catalog.targetSDK.description)…", systemImage: "clock.arrow.circlepath") { confirmStuck = true }
+                        Divider()
                     }
-                    Divider()
                     Button("Reload", systemImage: "arrow.clockwise") { Task { await catalog.reload() } }
                     if FDEngine.verbose {
                         Button("Export diagnostics", systemImage: "stethoscope") {
@@ -271,18 +494,63 @@ struct AppListView: View {
                 }
             }
         }
-        .safeAreaInset(edge: .bottom) { ApplyBar(confirm: $confirm) }
+        // Floating bar only: inset 10pt from the list card edges.
+        // List and strip margins untouched.
+        .background {
+            GeometryReader { geo in
+                Color.clear
+                    .onAppear { trailingSafeInset = geo.safeAreaInsets.trailing }
+                    .onChange(of: geo.safeAreaInsets) { _, v in trailingSafeInset = v.trailing }
+            }
+        }
+        .overlay(alignment: .bottom) {
+            ApplyBar(confirm: $confirm)
+                // Inset 10pt from the list card edges on both sides.
+                // Overlay already sits inside the safe area (right rail
+                // excluded), so trailing is just the 10pt inset on the
+                // outer screen; elsewhere card margin 20 + 10.
+                .padding(.leading, 30)
+                .padding(.trailing, trailingSafeInset > 40 ? 10 : 30)
+                .padding(.bottom, 8)
+        }
         .confirmationDialog("Apply the changes?", isPresented: $confirm, titleVisibility: .visible) {
             Button("Apply \(catalog.pendingChanges.count) changes") { Task { await catalog.apply() } }
         } message: {
             Text("A backup is kept inside Force Duo first. Afterwards only the Home Screen is restarted (respring), not the phone.")
         }
-        .confirmationDialog("Revert apps stuck on SDK \(SDKVersion.target.description)?", isPresented: $confirmStuck, titleVisibility: .visible) {
+        .confirmationDialog("Revert apps stuck on SDK \(catalog.targetSDK.description)?", isPresented: $confirmStuck, titleVisibility: .visible) {
             Button("Mark \(catalog.unknownTargetApps.count) apps as legacy") { catalog.markLegacy(catalog.unknownTargetApps) }
         } message: {
             Text("Force Duo has no record of these apps, so it cannot tell a forced app from one really built with this SDK. They will be set to SDK \(SDKVersion.legacyFallback.description) on the next Apply. To do this for one app only, touch and hold it in the list.")
         }
         .sensoryFeedback(.success, trigger: catalog.forced)
+    }
+}
+
+/// Category capsule sized like the duan top capsule: 40 total, 36 inner, spacing 0.
+struct FilterCapsule: View {
+    @Binding var filter: AppFilter
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(AppFilter.allCases) { item in
+                Button {
+                    filter = item
+                } label: {
+                    Text(item.title)
+                        .font(.subheadline.weight(filter == item ? .semibold : .regular))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 36)
+                        .background(filter == item ? Color.secondary.opacity(0.35) : Color.clear, in: .capsule)
+                        .contentShape(.capsule)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(2)
+        .frame(height: 40)
+        .glassEffect(.regular, in: .capsule)
     }
 }
 
@@ -293,23 +561,26 @@ struct AppRow: View {
     var body: some View {
         let status = catalog.status(of: app)
         let wanted = catalog.selection.contains(app.id)
-        HStack(spacing: 12) {
-            AppIcon(id: app.id, name: app.name)
-            VStack(alignment: .leading, spacing: 3) {
-                Text(app.name).font(.body.weight(.medium)).lineLimit(1)
-                Text(app.id).font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                HStack(spacing: 6) {
-                    Tag(text: Text(verbatim: "SDK \(app.sdk)"), tint: .secondary)
-                    Tag(text: Text(status.label), tint: status.tint)
-                    if !app.storeSigned { Tag(text: Text("Sideload"), tint: .purple) }
-                    if wanted && app.sdk < .target { Tag(text: Text(verbatim: "→ \(SDKVersion.target)"), tint: .green) }
-                    if !wanted && (status == .forced || status == .revertPending) { Tag(text: Text("→ original"), tint: .red) }
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 12) {
+                AppIcon(id: app.id, name: app.name)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(app.name).font(.body.weight(.medium)).lineLimit(1)
+                    Text(app.id).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                 }
+                Spacer(minLength: 8)
+                Toggle("", isOn: catalog.binding(for: app))
+                    .labelsHidden()
+                    .disabled(!catalog.canToggle(app))
             }
-            Spacer(minLength: 8)
-            Toggle("", isOn: catalog.binding(for: app))
-                .labelsHidden()
-                .disabled(!catalog.canToggle(app))
+            HStack(spacing: 6) {
+                if !app.storeSigned { Tag(text: Text("Sideload"), tint: .purple) }
+                Tag(text: Text(verbatim: "SDK \(app.sdk)"), tint: .secondary)
+                Tag(text: Text(status.label), tint: status.tint)
+                if wanted && app.sdk < catalog.targetSDK { Tag(text: Text(verbatim: "→ \(catalog.targetSDK)"), tint: .green) }
+                if !wanted && (status == .forced || status == .revertPending) { Tag(text: Text("→ original"), tint: .red) }
+                Spacer(minLength: 0)
+            }
         }
         .padding(.vertical, 2)
         .contentShape(.rect)
@@ -322,7 +593,7 @@ struct AppRow: View {
                 Button("Revert to legacy SDK", systemImage: "clock.arrow.circlepath") { catalog.markLegacy([app]) }
             }
             if catalog.canUnmarkLegacy(app) {
-                Button("Keep SDK \(SDKVersion.target.description)", systemImage: "checkmark.seal") { catalog.unmarkLegacy(app) }
+                Button("Keep SDK \(catalog.targetSDK.description)", systemImage: "checkmark.seal") { catalog.unmarkLegacy(app) }
             }
         }
     }
@@ -332,6 +603,8 @@ struct Tag: View {
     let text: Text, tint: Color
     var body: some View {
         text
+            .lineLimit(1)
+            .fixedSize(horizontal: true, vertical: false)
             .font(.caption2.weight(.semibold))
             .padding(.horizontal, 6).padding(.vertical, 2)
             .foregroundStyle(tint)
@@ -364,29 +637,67 @@ struct ApplyBar: View {
 
     var body: some View {
         let pending = catalog.pendingChanges
-        HStack(spacing: 12) {
+        HStack(spacing: 8) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(pending.isEmpty ? LocalizedStringKey("No changes") : LocalizedStringKey("\(pending.count) pending changes"))
-                    .font(.subheadline.weight(.semibold))
-                Text("\(catalog.selection.count) apps selected").font(.caption).foregroundStyle(.secondary)
+                    .font(.subheadline.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7)
+                Text("\(catalog.selection.count) apps selected").font(.caption).lineLimit(1).minimumScaleFactor(0.7).foregroundStyle(.secondary)
             }
-            Spacer()
+            Spacer(minLength: 4)
+            // Select-all lives here, not buried in the more menu.
+            // Same spec as Apply: glass capsule, headline
+            // semibold, 48pt tall -- measured system round-button
+            // diameter. Apply is the prominent variant.
+            Menu {
+                Button("Select all legacy apps", systemImage: "checklist") { catalog.selectAllLegacy() }
+                Button("Deselect all", systemImage: "xmark.circle") { catalog.deselectAll() }
+            } label: {
+                // Explicit Text: Label's title did not pick up the
+                // in-app locale inside Menu (showed "Select" in zh).
+                // Frame lives on the label with glassEffect applied
+                // to it: .glass buttonStyle ignores an outer frame,
+                // so the capsule never reached 48pt.
+                HStack(spacing: 6) {
+                    Image(systemName: "checklist")
+                    Text("Select")
+                }
+                .font(.headline.weight(.semibold))
+                .fixedSize(horizontal: true, vertical: false)
+                .padding(.horizontal, 18)
+                .frame(height: 48)
+                .glassEffect(.regular.interactive(), in: .capsule)
+                .contentShape(.capsule)
+            }
+            .buttonStyle(.plain)
             Button {
                 confirm = true
             } label: {
-                if catalog.applying {
-                    ProgressView()
-                } else {
-                    Label("Apply", systemImage: "bolt.fill").font(.headline)
+                Group {
+                    if catalog.applying {
+                        ProgressView()
+                    } else {
+                        HStack(spacing: 6) {
+                            Image(systemName: "bolt.fill")
+                            Text("Apply")
+                        }
+                    }
                 }
+                .font(.headline.weight(.semibold))
+                .foregroundStyle(pending.isEmpty || catalog.applying || catalog.loading ? Color.secondary : Color.white)
+                .fixedSize(horizontal: true, vertical: false)
+                .padding(.horizontal, 18)
+                .frame(height: 48)
+                .glassEffect(.regular.tint(pending.isEmpty || catalog.applying || catalog.loading ? Color.gray.opacity(0.25) : Color.blue).interactive(), in: .capsule)
+                .contentShape(.capsule)
             }
-            .buttonStyle(.glassProminent)
-            .controlSize(.large)
+            .buttonStyle(.plain)
             .disabled(pending.isEmpty || catalog.applying || catalog.loading)
         }
-        .padding(.horizontal, 18).padding(.vertical, 12)
+        // Buttons sit 7pt from the bar's top, bottom and right
+        // edges alike; only the text side keeps a wider inset.
+        .padding(.leading, 16).padding(.trailing, 7).padding(.vertical, 7)
+        .frame(maxWidth: .infinity)
         .glassEffect(.regular, in: .capsule)
-        .padding(.horizontal, 16).padding(.bottom, 8)
     }
 }
 
@@ -401,22 +712,28 @@ struct ResultSheet: View {
                     Label("Done", systemImage: "checkmark.seal.fill")
                         .font(.title2.bold()).foregroundStyle(.green)
                     Text(message).textSelection(.enabled)
-                    if catalog.reloadSucceeded {
-                        Button {
-                            LiveApplySection.respring()
-                        } label: {
-                            Label("Respring", systemImage: "sparkles").font(.headline).frame(maxWidth: .infinity)
-                        }
-                        .buttonStyle(.borderedProminent)
-                        .controlSize(.large)
-                    } else {
+                    if !catalog.reloadSucceeded {
                         LiveApplySection()
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding()
             }
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Close") { dismiss() } } }
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    HStack(spacing: 8) {
+                        if catalog.reloadSucceeded {
+                            Button {
+                                LiveApplySection.respring()
+                            } label: {
+                                Label("Respring", systemImage: "sparkles")
+                            }
+                            .buttonStyle(.borderedProminent)
+                        }
+                        Button("Close") { dismiss() }
+                    }
+                }
+            }
         }
         .presentationDetents([.medium, .large])
     }

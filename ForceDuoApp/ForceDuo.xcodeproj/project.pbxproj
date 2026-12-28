@@ -40,6 +40,7 @@
 		BB6103AEE9E18400DF89FDA8 /* Hotd0gShim.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = Hotd0gShim.m; sourceTree = "<group>"; };
 		DDE74BD02C36A5FA8D7AED0D /* Hotd0gShim.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Hotd0gShim.h; sourceTree = "<group>"; };
 		F108853E19983EC463B01B22 /* vi */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = vi; path = vi.lproj/Localizable.strings; sourceTree = "<group>"; };
+		A1B2C3D42E5F60718293A4B5 /* zh-Hans */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hans"; path = "zh-Hans.lproj/Localizable.strings"; sourceTree = "<group>"; };
 		F8516B5C08A2430CFAC60D70 /* FDEngine.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = FDEngine.h; sourceTree = "<group>"; };
 		FE1F96B23D892C928C8FA553 /* FDSandbox.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = FDSandbox.h; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -130,6 +131,7 @@
 				Base,
 				en,
 				vi,
+				"zh-Hans",
 			);
 			mainGroup = 9D6308BFE3AD64AF9439714F;
 			minimizedProjectReferenceProxies = 1;
@@ -181,6 +183,7 @@
 			children = (
 				6ED7E346C39F45D20E10AA83 /* en */,
 				F108853E19983EC463B01B22 /* vi */,
+				A1B2C3D42E5F60718293A4B5 /* zh-Hans */,
 			);
 			name = Localizable.strings;
 			sourceTree = "<group>";

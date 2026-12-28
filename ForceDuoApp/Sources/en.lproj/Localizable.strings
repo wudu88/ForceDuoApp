@@ -28,6 +28,7 @@
 "%lld pending changes" = "%lld pending changes";
 "%lld apps selected" = "%lld apps selected";
 "Apply" = "Apply";
+"Select" = "Select";
 "Done" = "Done";
 "Close" = "Close";
 "No log yet." = "No log yet.";
@@ -36,7 +37,7 @@
 "Credits" = "Credits";
 "Sandbox escape for iOS 15.0 – 27.3 by Simon Münch (lostfnm), licensed under GPL-3.0." = "Sandbox escape for iOS 15.0 – 27.3 by Simon Münch (lostfnm), licensed under GPL-3.0.";
 "Sandbox extension PoC by Taj C (forcequit), licensed under GPL-3.0." = "Sandbox extension PoC by Taj C (forcequit), licensed under GPL-3.0.";
-"Revert pending" = "Revert pending";
+"Restorable" = "Restorable";
 "If an app has not changed after the restart, open Force Duo and apply again." = "If an app has not changed after the restart, open Force Duo and apply again.";
 "Revert to legacy SDK" = "Revert to legacy SDK";
 "Keep SDK %@" = "Keep SDK %@";
@@ -66,3 +67,13 @@
 "Copy" = "Copy";
 "If something does not work, send this text to the developer. It contains short codes only, no personal data." = "If something does not work, send this text to the developer. It contains short codes only, no personal data.";
 "This copy of Force Duo was signed without App Groups. Sign it again with App Groups enabled (code %@)." = "This copy of Force Duo was signed without App Groups. Sign it again with App Groups enabled (code %@).";
+"Apps" = "Apps";
+"Overview" = "Overview";
+"Language" = "Language";
+"Search" = "Search";
+"OK" = "OK";
+"Save" = "Save";
+"Invalid version" = "Invalid version";
+"Versions from 27.0 to %@ are accepted. New writes use this target." = "Versions from 27.0 to %@ are accepted. New writes use this target.";
+"Enter a version from 27.0 to %@, like 27.1 or 27.3.1." = "Enter a version from 27.0 to %@, like 27.1 or 27.3.1.";
+"Cancel" = "Cancel";
