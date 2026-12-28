@@ -14,6 +14,14 @@
 #include <objc/message.h>
 #include <objc/runtime.h>
 
+static NSString *FDLocalized(NSString *key) {
+    NSString *lang = [[NSUserDefaults standardUserDefaults] stringForKey:@"FDAppLanguage"] ?: @"zh-Hans";
+    NSString *path = [[NSBundle mainBundle] pathForResource:lang ofType:@"lproj"];
+    NSBundle *bundle = path ? [NSBundle bundleWithPath:path] : [NSBundle mainBundle];
+    return [bundle localizedStringForKey:key value:key table:nil];
+}
+#define NSLocalizedString(key, comment) FDLocalized(key)
+
 NSErrorDomain const FDErrorDomain = @"ForceDuo";
 
 // LaunchServices "Bundle" record layouts (CoreServicesStore v2), keyed by record size.

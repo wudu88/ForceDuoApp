@@ -104,8 +104,6 @@ struct RootView: View {
             .tabItem { Label("Overview", systemImage: "iphone.gen3.radiowaves.left.and.right") }
             .tag(1)
         }
-        .environment(\.locale, Locale(identifier: language))
-        .id(language)
         .simultaneousGesture(
             DragGesture(minimumDistance: 60)
                 .onEnded { value in
@@ -121,7 +119,10 @@ struct RootView: View {
         }
         .sheet(isPresented: Binding(get: { catalog.resultMessage != nil }, set: { if !$0 { catalog.resultMessage = nil } })) {
             ResultSheet(message: catalog.resultMessage ?? "")
+                .environment(\.locale, Locale(identifier: language))
         }
+        .environment(\.locale, Locale(identifier: language))
+        .id(language)
     }
 }
 
@@ -725,6 +726,7 @@ struct ApplyBar: View {
 /// Queued changes, grouped restore vs enable, each removable
 /// (removing reverts that switch intent to the actual state).
 struct PendingSheet: View {
+    @AppStorage("FDAppLanguage") private var language = "zh-Hans"
     @Environment(AppCatalog.self) private var catalog
     @Environment(\.dismiss) private var dismiss
 
@@ -763,6 +765,7 @@ struct PendingSheet: View {
                 }
             }
         }
+        .environment(\.locale, Locale(identifier: language))
     }
 
     @ViewBuilder
@@ -786,6 +789,7 @@ struct PendingSheet: View {
 }
 
 struct ResultSheet: View {
+    @AppStorage("FDAppLanguage") private var language = "zh-Hans"
     let message: String
     @Environment(AppCatalog.self) private var catalog
     @Environment(\.dismiss) private var dismiss
@@ -851,6 +855,7 @@ struct ResultSheet: View {
             }
         }
         }
+        .environment(\.locale, Locale(identifier: language))
         .presentationDetents([.medium, .large])
     }
 }
@@ -904,7 +909,7 @@ struct LogView: View {
             VStack(alignment: .leading, spacing: 12) {
                 Text("If something does not work, send this text to the developer. It contains short codes only, no personal data.")
                     .font(.footnote).foregroundStyle(.secondary)
-                Text(catalog.engineLog.isEmpty ? String(localized: "No log yet.") : report)
+                Text(catalog.engineLog.isEmpty ? fdLocalized("No log yet.") : report)
                     .font(.caption.monospaced())
                     .textSelection(.enabled)
             }

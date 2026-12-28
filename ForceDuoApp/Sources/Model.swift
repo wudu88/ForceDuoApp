@@ -1,6 +1,16 @@
 import SwiftUI
 import Observation
 
+/// Localized in the in-app language (FDAppLanguage), not the system
+/// language: String(localized:) follows the system, so result/error
+/// text stayed Chinese after switching the app to English.
+func fdLocalized(_ key: String) -> String {
+    let lang = UserDefaults.standard.string(forKey: "FDAppLanguage") ?? "zh-Hans"
+    guard let path = Bundle.main.path(forResource: lang, ofType: "lproj"),
+          let bundle = Bundle(path: path) else { return key }
+    return bundle.localizedString(forKey: key, value: key, table: nil)
+}
+
 struct SDKVersion: Comparable, Hashable, Codable, CustomStringConvertible {
     var major: Int, minor: Int, patch: Int
     /// Current system version, e.g. 27.3.1.
@@ -536,11 +546,11 @@ final class AppCatalog {
             await reloadLaunchServices()
             let applyLog = engineLog
             if reloadSucceeded {
-                resultMessage = summary + "\n" + String(localized: "Tap Respring so apps load the new interface. No restart is needed.")
+                resultMessage = summary + "\n" + fdLocalized("Tap Respring so apps load the new interface. No restart is needed.")
             } else {
                 resultMessage = summary + "\n" + (reloadMessage ?? "") + "\n"
-                    + String(localized: "Restart the iPhone Duo so apps reload the new interface.")
-                    + "\n" + String(localized: "If an app has not changed after the restart, open Force Duo and apply again.")
+                    + fdLocalized("Restart the iPhone Duo so apps reload the new interface.")
+                    + "\n" + fdLocalized("If an app has not changed after the restart, open Force Duo and apply again.")
             }
             engineLog = applyLog
         case .failure(let error):
