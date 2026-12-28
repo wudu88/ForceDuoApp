@@ -560,7 +560,6 @@ struct AppRow: View {
 
     var body: some View {
         let status = catalog.status(of: app)
-        let wanted = catalog.selection.contains(app.id)
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 12) {
                 AppIcon(id: app.id, name: app.name)
@@ -577,10 +576,18 @@ struct AppRow: View {
                 if !app.storeSigned { Tag(text: Text("Sideload"), tint: .purple) }
                 Tag(text: Text(verbatim: "SDK \(app.sdk)"), tint: .secondary)
                 Tag(text: Text(status.label), tint: status.tint)
-                // Direction tags only after the user flips a switch:
-                // default rows show just SDK + status, no arrow.
-                if wanted && status == .legacy { Tag(text: Text(verbatim: "→ \(catalog.targetSDK)"), tint: .green) }
-                if !wanted && status == .forced { Tag(text: Text("→ original"), tint: .red) }
+                // Direction tag only when a change is queued, showing
+                // the exact version that will be written (pendingChanges
+                // is the single truth): target when enabling, the
+                // recorded original when restoring -- marked guessed
+                // when that original was never really seen.
+                if let desired = catalog.pendingChanges[app.id] {
+                    let guessed = desired != catalog.targetSDK && catalog.restoreIsGuessed(app)
+                    Tag(text: desired == catalog.targetSDK ? Text(verbatim: "→ \(desired)")
+                              : guessed ? Text("→ guessed") + Text(verbatim: " \(desired)")
+                              : Text("→ original") + Text(verbatim: " \(desired)"),
+                        tint: desired == catalog.targetSDK ? .green : .red)
+                }
                 Spacer(minLength: 0)
             }
         }
@@ -740,7 +747,9 @@ struct PendingSheet: View {
             .navigationTitle("Pending changes")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItemGroup(placement: .topBarTrailing) {
+                    Button("Remove All", role: .destructive) { catalog.removeAllPending() }
+                        .disabled(items.isEmpty)
                     Button("Close") { dismiss() }
                 }
             }
@@ -754,7 +763,9 @@ struct PendingSheet: View {
                 AppIcon(id: item.app.id, name: item.app.name)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(item.app.name).lineLimit(1)
-                    Text(verbatim: "SDK \(item.app.sdk) → \(item.desired)")
+                    (!item.isRestore ? Text(verbatim: "SDK \(item.app.sdk) → \(item.desired)")
+                     : item.guessed ? Text(verbatim: "SDK \(item.app.sdk) ") + Text("→ guessed") + Text(verbatim: " \(item.desired)")
+                     : Text(verbatim: "SDK \(item.app.sdk) ") + Text("→ original") + Text(verbatim: " \(item.desired)"))
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 Spacer()
