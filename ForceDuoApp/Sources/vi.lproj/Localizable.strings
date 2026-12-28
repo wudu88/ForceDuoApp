@@ -53,7 +53,7 @@
 "Tap Respring so apps load the new interface. No restart is needed." = "Bấm Respring để các app nạp giao diện mới. Không cần khởi động lại máy.";
 "Respring" = "Respring";
 "Something changed while working. Please try again (code %@)." = "Có thay đổi trong lúc đang xử lý. Hãy thử lại (mã %@).";
-"This could not finish without a restart. Restart the phone (code %@)." = "Không hoàn tất được nếu không khởi động lại. Hãy khởi động lại máy (mã %@).";
+"This could not finish without a restart. Restart the phone (code %@)." = "Không hoàn tất được nếu không khởi động lại. Hãy khởi động lại máy rồi áp dụng lại (mã %@).";
 "The operation could not be completed (code %@). Please send this code to the developer." = "Không hoàn tất được thao tác (mã %@). Hãy gửi mã này cho nhà phát triển.";
 "The change was loaded after %.1f s." = "Đã nạp thay đổi sau %.1f giây.";
 "Force SDK %@ for apps built with an older one" = "Ép SDK %@ cho app build bằng SDK cũ hơn";
@@ -79,3 +79,10 @@
 "(guessed)" = "(ước đoán)";
 "→ guessed" = "→ ước đoán";
 "Remove All" = "Xoá tất cả";
+"iOS refused access. Sign this app using your certificate ID as its Bundle ID, make sure the provisioning profile matches that Bundle ID exactly, and enable App Groups when signing (code %@)." = "iOS từ chối truy cập. Hãy ký ứng dụng này bằng ID chứng chỉ làm Bundle ID, hồ sơ cấp phép phải khớp hoàn toàn với Bundle ID đó và bật App Groups khi ký (mã %@).";
+"The cache format is not recognized yet. Your iOS version may be too new; nothing was changed. Please wait for an update (code %@)." = "Chưa nhận diện được định dạng bộ nhớ đệm, có thể phiên bản iOS quá mới. Chưa thay đổi gì, hãy chờ bản cập nhật (mã %@).";
+"A safety check stopped the change. Nothing was written and the original data is intact (code %@)." = "Kiểm tra an toàn đã chặn thay đổi. Chưa ghi gì và dữ liệu gốc còn nguyên (mã %@).";
+"The write could not be verified, so the original data was restored. Nothing was changed; please try again (code %@)." = "Không xác minh được lần ghi nên dữ liệu gốc đã được khôi phục. Chưa thay đổi gì, hãy thử lại (mã %@).";
+"The write failed and could not be restored automatically. A backup is kept in Force Duo's Documents/Backups folder; please send this code to the developer (code %@)." = "Ghi thất bại và không tự khôi phục được. Bản sao lưu nằm trong thư mục Documents/Backups của Force Duo; hãy gửi mã này cho nhà phát triển (mã %@).";
+"The app cache could not be found. Restart the phone and try again; if it keeps happening, your iOS version may not be supported yet (code %@)." = "Không tìm thấy bộ nhớ đệm ứng dụng. Hãy khởi động lại máy và thử lại; nếu vẫn lặp lại, phiên bản iOS có thể chưa được hỗ trợ (mã %@).";
+"The draft copy could not be written. Check available storage, then try again (code %@)." = "Không ghi được bản nháp. Hãy kiểm tra dung lượng trống rồi thử lại (mã %@).";

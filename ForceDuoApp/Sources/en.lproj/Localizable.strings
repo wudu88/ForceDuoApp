@@ -53,7 +53,7 @@
 "Tap Respring so apps load the new interface. No restart is needed." = "Tap Respring so apps load the new interface. No restart is needed.";
 "Respring" = "Respring";
 "Something changed while working. Please try again (code %@)." = "Something changed while working. Please try again (code %@).";
-"This could not finish without a restart. Restart the phone (code %@)." = "This could not finish without a restart. Restart the phone (code %@).";
+"This could not finish without a restart. Restart the phone (code %@)." = "This could not finish without a restart. Restart the phone, then apply again (code %@).";
 "The operation could not be completed (code %@). Please send this code to the developer." = "The operation could not be completed (code %@). Please send this code to the developer.";
 "The change was loaded after %.1f s." = "The change was loaded after %.1f s.";
 "Force SDK %@ for apps built with an older one" = "Force SDK %@ for apps built with an older one";
@@ -84,3 +84,10 @@
 "(guessed)" = "(guessed)";
 "→ guessed" = "→ guessed";
 "Remove All" = "Remove All";
+"iOS refused access. Sign this app using your certificate ID as its Bundle ID, make sure the provisioning profile matches that Bundle ID exactly, and enable App Groups when signing (code %@)." = "iOS refused access. Sign this app using your certificate ID as its Bundle ID, make sure the provisioning profile matches that Bundle ID exactly, and enable App Groups when signing (code %@).";
+"The cache format is not recognized yet. Your iOS version may be too new; nothing was changed. Please wait for an update (code %@)." = "The cache format is not recognized yet. Your iOS version may be too new; nothing was changed. Please wait for an update (code %@).";
+"A safety check stopped the change. Nothing was written and the original data is intact (code %@)." = "A safety check stopped the change. Nothing was written and the original data is intact (code %@).";
+"The write could not be verified, so the original data was restored. Nothing was changed; please try again (code %@)." = "The write could not be verified, so the original data was restored. Nothing was changed; please try again (code %@).";
+"The write failed and could not be restored automatically. A backup is kept in Force Duo's Documents/Backups folder; please send this code to the developer (code %@)." = "The write failed and could not be restored automatically. A backup is kept in Force Duo's Documents/Backups folder; please send this code to the developer (code %@).";
+"The app cache could not be found. Restart the phone and try again; if it keeps happening, your iOS version may not be supported yet (code %@)." = "The app cache could not be found. Restart the phone and try again; if it keeps happening, your iOS version may not be supported yet (code %@).";
+"The draft copy could not be written. Check available storage, then try again (code %@)." = "The draft copy could not be written. Check available storage, then try again (code %@).";

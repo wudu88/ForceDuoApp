@@ -53,7 +53,7 @@
 "Tap Respring so apps load the new interface. No restart is needed." = "点注销让应用加载新界面，无需重启。";
 "Respring" = "注销 SpringBoard";
 "Something changed while working. Please try again (code %@)." = "操作期间状态变了，请重试（代码 %@）。";
-"This could not finish without a restart. Restart the phone (code %@)." = "不重启无法完成，请重启手机（代码 %@）。";
+"This could not finish without a restart. Restart the phone (code %@)." = "不重启无法完成，请重启手机后重新应用（代码 %@）。";
 "The operation could not be completed (code %@). Please send this code to the developer." = "操作无法完成（代码 %@），请把代码发给开发者。";
 "The change was loaded after %.1f s." = "更改已在 %.1f 秒后加载。";
 "Force SDK %@ for apps built with an older one" = "将旧 SDK 构建的应用强制改为 SDK %@";
@@ -84,3 +84,10 @@
 "(guessed)" = "（猜测）";
 "→ guessed" = "→ 猜测";
 "Remove All" = "全部移除";
+"iOS refused access. Sign this app using your certificate ID as its Bundle ID, make sure the provisioning profile matches that Bundle ID exactly, and enable App Groups when signing (code %@)." = "iOS 拒绝访问。请使用证书 ID 作为本应用的 Bundle ID 签名，描述文件必须与该 Bundle ID 完全一致，签名时开启 App Groups（代码 %@）。";
+"The cache format is not recognized yet. Your iOS version may be too new; nothing was changed. Please wait for an update (code %@)." = "暂未识别该缓存格式，可能是系统版本太新，未做任何更改，请等待更新适配（代码 %@）。";
+"A safety check stopped the change. Nothing was written and the original data is intact (code %@)." = "安全校验拦截了本次更改，未写入任何内容，原数据完好（代码 %@）。";
+"The write could not be verified, so the original data was restored. Nothing was changed; please try again (code %@)." = "写入无法验证，已恢复原数据，未做任何更改，请重试（代码 %@）。";
+"The write failed and could not be restored automatically. A backup is kept in Force Duo's Documents/Backups folder; please send this code to the developer (code %@)." = "写入失败且无法自动恢复，备份保存在 Force Duo 的 Documents/Backups 文件夹中，请把代码发给开发者（代码 %@）。";
+"The app cache could not be found. Restart the phone and try again; if it keeps happening, your iOS version may not be supported yet (code %@)." = "找不到应用缓存，请重启手机后重试；若反复出现，可能是当前系统版本暂不支持（代码 %@）。";
+"The draft copy could not be written. Check available storage, then try again (code %@)." = "无法写入草稿副本，请检查可用存储空间后重试（代码 %@）。";

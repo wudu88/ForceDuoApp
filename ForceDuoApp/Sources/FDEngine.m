@@ -37,7 +37,7 @@ static const NSUInteger kMaxStore = 64 * 1024 * 1024;
 static NSString *const kStoreDirKey = @"FDStoreDirectory";
 
 #if FD_VERBOSE
-#define fdErrorCoded(code, kind, ...) fdError(__VA_ARGS__)
+#define fdErrorCoded(code, kind, ...) fdError([NSString stringWithFormat:(kind) == 1 ? NSLocalizedString(@"Something changed while working. Please try again (code %@).", nil) : (kind) == 2 ? NSLocalizedString(@"This could not finish without a restart. Restart the phone, then apply again (code %@).", nil) : (kind) == 3 ? NSLocalizedString(@"iOS refused access. Sign this app using your certificate ID as its Bundle ID, make sure the provisioning profile matches that Bundle ID exactly, and enable App Groups when signing (code %@).", nil) : (kind) == 4 ? NSLocalizedString(@"The cache format is not recognized yet. Your iOS version may be too new; nothing was changed. Please wait for an update (code %@).", nil) : (kind) == 5 ? NSLocalizedString(@"A safety check stopped the change. Nothing was written and the original data is intact (code %@).", nil) : (kind) == 6 ? NSLocalizedString(@"The write could not be verified, so the original data was restored. Nothing was changed; please try again (code %@).", nil) : (kind) == 7 ? NSLocalizedString(@"The write failed and could not be restored automatically. A backup is kept in Force Duo's Documents/Backups folder; please send this code to the developer (code %@).", nil) : (kind) == 8 ? NSLocalizedString(@"The app cache could not be found. Restart the phone and try again; if it keeps happening, your iOS version may not be supported yet (code %@).", nil) : (kind) == 9 ? NSLocalizedString(@"The draft copy could not be written. Check available storage, then try again (code %@).", nil) : NSLocalizedString(@"The operation could not be completed (code %@). Please send this code to the developer.", nil), code])
 #else
 // Quiet build: the user sees what to do and a code to report, not what failed inside.
 #define fdErrorCoded(code, kind, ...) fdError([NSString stringWithFormat:(kind) == 1 ? NSLocalizedString(@"Something changed while working. Please try again (code %@).", nil) : (kind) == 2 ? NSLocalizedString(@"This could not finish without a restart. Restart the phone (code %@).", nil) : (kind) == 3 ? NSLocalizedString(@"This copy of Force Duo was signed without App Groups. Sign it again with App Groups enabled (code %@).", nil) : NSLocalizedString(@"The operation could not be completed (code %@). Please send this code to the developer.", nil), code])
@@ -687,7 +687,7 @@ static NSArray<NSString *> *mappedStoreDirectories(NSMutableString *log) {
     }
     if (error) *error = fdError(message);
 #else
-    if (error) *error = fdErrorCoded(denied.count ? @"E01a" : outcome == FDScanTimedOut ? @"E01b" : @"E01c", 0, nil);
+    if (error) *error = fdErrorCoded(denied.count ? @"E01a" : outcome == FDScanTimedOut ? @"E01b" : @"E01c", denied.count ? 3 : outcome == FDScanTimedOut ? 1 : 8, nil);
 #endif
     return nil;
 }
@@ -703,7 +703,7 @@ static NSArray<NSString *> *mappedStoreDirectories(NSMutableString *log) {
     int fd = openat(access.dir, access.storeName.fileSystemRepresentation, O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
     if (fd < 0) {
         FDC(_log, @"ro=%d\n", errno);
-        if (error) *error = fdErrorCoded(@"E02", 0, [NSString stringWithFormat:NSLocalizedString(@"Could not read the cache (errno %d).", nil), errno]);
+        if (error) *error = fdErrorCoded(@"E02", 3, [NSString stringWithFormat:NSLocalizedString(@"Could not read the cache (errno %d).", nil), errno]);
         return nil;
     }
     NSData *data = nil;
@@ -729,7 +729,7 @@ static NSArray<NSString *> *mappedStoreDirectories(NSMutableString *log) {
         if (!valid) { FDV(_log, @"Warning: CoreServicesStore did not open the live file.\n"); FDC(_log, @"sv=0\n"); }
         NSArray *apps = parseApps(store, _log);
         if (!apps || apps.count < 3) {
-            if (error) *error = fdErrorCoded(@"E04", 0, NSLocalizedString(@"The cache format does not match a verified layout. Nothing was changed.", nil));
+            if (error) *error = fdErrorCoded(@"E04", 4, NSLocalizedString(@"The cache format does not match a verified layout. Nothing was changed.", nil));
             return nil;
         }
         return apps;
@@ -756,12 +756,12 @@ static BOOL validTriple(NSArray *v) {
         NSData *original = [self readStore:access stat:&before error:error];
         if (!original) return nil;
         if (!fdStoreOpens(access.storePath, NULL)) {
-            if (error) *error = fdErrorCoded(@"E05", 0, NSLocalizedString(@"The current cache failed the CoreServicesStore check. Nothing written.", nil));
+            if (error) *error = fdErrorCoded(@"E05", 4, NSLocalizedString(@"The current cache failed the CoreServicesStore check. Nothing written.", nil));
             return nil;
         }
         NSArray<FDAppRecord *> *apps = parseApps(original, _log);
         if (!apps) {
-            if (error) *error = fdErrorCoded(@"E06", 0, NSLocalizedString(@"The cache format does not match. Nothing written.", nil));
+            if (error) *error = fdErrorCoded(@"E06", 4, NSLocalizedString(@"The cache format does not match. Nothing written.", nil));
             return nil;
         }
 
@@ -789,7 +789,7 @@ static BOOL validTriple(NSArray *v) {
         NSString *work = documentsPath(@"Work");
         NSString *candidatePath = [work stringByAppendingPathComponent:@"candidate.csstore"];
         if (![candidate writeToFile:candidatePath atomically:YES]) {
-            if (error) *error = fdErrorCoded(@"E08", 0, NSLocalizedString(@"Could not write the draft copy.", nil));
+            if (error) *error = fdErrorCoded(@"E08", 9, NSLocalizedString(@"Could not write the draft copy.", nil));
             return nil;
         }
         NSError *storeError = nil;
@@ -803,7 +803,7 @@ static BOOL validTriple(NSArray *v) {
             uint16_t value = checksum.unsignedShortValue;
             memcpy((uint8_t *)candidate.mutableBytes + 6, &value, sizeof(value));
             if (![candidate writeToFile:candidatePath atomically:YES] || !fdStoreOpens(candidatePath, NULL)) {
-                if (error) *error = fdErrorCoded(@"E10", 0, NSLocalizedString(@"The draft is invalid after the checksum fix. Nothing written.", nil));
+                if (error) *error = fdErrorCoded(@"E10", 5, NSLocalizedString(@"The draft is invalid after the checksum fix. Nothing written.", nil));
                 return nil;
             }
         }
@@ -813,14 +813,14 @@ static BOOL validTriple(NSArray *v) {
         const uint8_t *a = original.bytes, *b = candidate.bytes;
         for (NSUInteger i = 0; i < original.length; ++i) {
             if (a[i] != b[i] && ![allowed containsIndex:i]) {
-                if (error) *error = fdErrorCoded(@"E11", 0, NSLocalizedString(@"The draft changed bytes outside the allowed fields. Nothing written.", nil));
+                if (error) *error = fdErrorCoded(@"E11", 5, NSLocalizedString(@"The draft changed bytes outside the allowed fields. Nothing written.", nil));
                 return nil;
             }
         }
         NSMutableString *scratch = [NSMutableString string];
         NSArray<FDAppRecord *> *reparsed = parseApps(candidate, scratch);
         if (reparsed.count != apps.count) {
-            if (error) *error = fdErrorCoded(@"E12", 0, NSLocalizedString(@"The draft did not parse back correctly. Nothing written.", nil));
+            if (error) *error = fdErrorCoded(@"E12", 5, NSLocalizedString(@"The draft did not parse back correctly. Nothing written.", nil));
             return nil;
         }
 
@@ -851,7 +851,7 @@ static BOOL validTriple(NSArray *v) {
         fd = openat(access.dir, access.storeName.fileSystemRepresentation, O_RDWR | O_NOFOLLOW | O_CLOEXEC);
         if (fd < 0) {
             FDC(_log, @"wo=%d\n", errno);
-            if (error) *error = fdErrorCoded(@"E13", 0, [NSString stringWithFormat:NSLocalizedString(@"iOS did not allow opening the cache for writing (errno %d).", nil), errno]);
+            if (error) *error = fdErrorCoded(@"E13", 3, [NSString stringWithFormat:NSLocalizedString(@"iOS did not allow opening the cache for writing (errno %d).", nil), errno]);
             return nil;
         }
         struct stat live;
@@ -872,7 +872,7 @@ static BOOL validTriple(NSArray *v) {
                 restored = restored && pwriteAll(fd, a + app.sdkOffset, 24, (off_t)app.sdkOffset);
             restored = restored && pwriteAll(fd, a + 6, 2, 6) && fsync(fd) == 0 &&
                 [readAll(fd, kMaxStore) isEqualToData:original];
-            if (error) *error = fdErrorCoded(@"E15", 0, restored ? NSLocalizedString(@"The write could not be verified; the original bytes were restored.", nil) :
+            if (error) *error = fdErrorCoded(@"E15", restored ? 6 : 7, restored ? NSLocalizedString(@"The write could not be verified; the original bytes were restored.", nil) :
                 NSLocalizedString(@"The write failed and could not be restored. A backup is in Documents/Backups.", nil));
             return nil;
         }
@@ -927,7 +927,7 @@ static void fdClearStaleLock(int dir, NSString *name, NSMutableString *log) {
         }
         NSData *wanted = fdReadStoreAt(access.dir, access.storeName, &before);
         if (!wanted || !fdStoreOpens(access.storePath, NULL)) {
-            if (error) *error = fdErrorCoded(@"E17", 0, NSLocalizedString(@"The current cache failed the CoreServicesStore check. Nothing written.", nil));
+            if (error) *error = fdErrorCoded(@"E17", 4, NSLocalizedString(@"The current cache failed the CoreServicesStore check. Nothing written.", nil));
             return nil;
         }
         fd = openat(access.dir, access.storeName.fileSystemRepresentation, O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
