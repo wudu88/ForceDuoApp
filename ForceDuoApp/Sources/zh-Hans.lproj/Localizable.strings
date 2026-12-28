@@ -51,7 +51,7 @@
 "Apply without restarting" = "无需重启应用";
 "Without restarting" = "无需重启";
 "Tap Respring so apps load the new interface. No restart is needed." = "点注销让应用加载新界面，无需重启。";
-"Respring" = "注销 SpringBoard";
+"Respring" = "注销";
 "Something changed while working. Please try again (code %@)." = "操作期间状态变了，请重试（代码 %@）。";
 "This could not finish without a restart. Restart the phone (code %@)." = "不重启无法完成，请重启手机后重新应用（代码 %@）。";
 "The operation could not be completed (code %@). Please send this code to the developer." = "操作无法完成（代码 %@），请把代码发给开发者。";

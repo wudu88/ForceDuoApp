@@ -513,11 +513,6 @@ struct AppListView: View {
                 .padding(.trailing, trailingSafeInset > 40 ? 10 : 30)
                 .padding(.bottom, 8)
         }
-        .confirmationDialog("Apply the changes?", isPresented: $confirm, titleVisibility: .visible) {
-            Button("Apply \(catalog.pendingChanges.count) changes") { Task { await catalog.apply() } }
-        } message: {
-            Text("A backup is kept inside Force Duo first. Afterwards only the Home Screen is restarted (respring), not the phone.")
-        }
         .confirmationDialog("Revert apps stuck on SDK \(catalog.targetSDK.description)?", isPresented: $confirmStuck, titleVisibility: .visible) {
             Button("Mark \(catalog.unknownTargetApps.count) apps as legacy") { catalog.markLegacy(catalog.unknownTargetApps) }
         } message: {
@@ -710,6 +705,14 @@ struct ApplyBar: View {
             }
             .buttonStyle(.plain)
             .disabled(pending.isEmpty || catalog.applying || catalog.loading)
+            // Anchored to the Apply button itself so the popover
+            // rises from the floating bar; attached to the list it
+            // anchored at the top of the screen instead.
+            .confirmationDialog("Apply the changes?", isPresented: $confirm, titleVisibility: .visible) {
+                Button("Apply \(catalog.pendingChanges.count) changes") { Task { await catalog.apply() } }
+            } message: {
+                Text("A backup is kept inside Force Duo first. Afterwards only the Home Screen is restarted (respring), not the phone.")
+            }
         }
         // Buttons sit 7pt from the bar's top, bottom and right
         // edges alike; only the text side keeps a wider inset.
@@ -747,9 +750,15 @@ struct PendingSheet: View {
             .navigationTitle("Pending changes")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItemGroup(placement: .topBarTrailing) {
+                // Separate items with a fixed spacer: one
+                // ToolbarItemGroup merges both into a single
+                // glass capsule on Duo.
+                ToolbarItem(placement: .topBarTrailing) {
                     Button("Remove All", role: .destructive) { catalog.removeAllPending() }
                         .disabled(items.isEmpty)
+                }
+                ToolbarSpacer(.fixed, placement: .topBarTrailing)
+                ToolbarItem(placement: .topBarTrailing) {
                     Button("Close") { dismiss() }
                 }
             }
@@ -780,8 +789,45 @@ struct ResultSheet: View {
     let message: String
     @Environment(AppCatalog.self) private var catalog
     @Environment(\.dismiss) private var dismiss
+    // Probe: actual rendered global frames of Respring (left) and
+    // X (right) in the self-laid-out top row.
+    // Layout follows Duyue reader sheets (BookmarkVC /
+    // ManageGroupVC in liuyue main.m): no NavigationStack /
+    // toolbar at all -- on Duo the nav bar squeezes bar items
+    // into the right rail (probe: leading X landed x 405..430).
+    // Instead a content row pinned to the sheet's own bounds,
+    // 16pt each side, both buttons 48pt, same row. Sheet width
+    // itself stops at the usable-area edge (x 8..382); margins
+    // are measured inside the sheet, like Duyue.
     var body: some View {
         NavigationStack {
+        VStack(spacing: 0) {
+            HStack(alignment: .center, spacing: 12) {
+                if catalog.reloadSucceeded {
+                    Button {
+                        LiveApplySection.respring()
+                    } label: {
+                        // Glass on the label itself, like the floating
+                        // Select/Apply buttons: .glassProminent adds its
+                        // own padding and rendered taller than 48pt.
+                        HStack(spacing: 4) {
+                            Image(systemName: "sparkles")
+                            Text("Respring")
+                        }
+                        .font(.body.weight(.semibold))
+                        .foregroundStyle(.white)
+                        .fixedSize(horizontal: true, vertical: false)
+                        .padding(.horizontal, 18)
+                        .frame(height: 48)
+                        .glassEffect(.regular.tint(.blue).interactive(), in: .capsule)
+                    }
+                    .buttonStyle(.plain)
+                }
+                Spacer(minLength: 0)
+            }
+            .frame(height: 48)
+            .padding(.horizontal, 16)
+            .padding(.top, 16)
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     Label("Done", systemImage: "checkmark.seal.fill")
@@ -794,21 +840,16 @@ struct ResultSheet: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding()
             }
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    HStack(spacing: 8) {
-                        if catalog.reloadSucceeded {
-                            Button {
-                                LiveApplySection.respring()
-                            } label: {
-                                Label("Respring", systemImage: "sparkles")
-                            }
-                            .buttonStyle(.borderedProminent)
-                        }
-                        Button("Close") { dismiss() }
-                    }
-                }
+        }
+        // Manual top row from the sheet's own top edge (Duyue
+        // BookmarkVC: frame y=16), not below the nav safe area.
+        .ignoresSafeArea(.container, edges: .top)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button(role: .close) { dismiss() }
             }
+        }
         }
         .presentationDetents([.medium, .large])
     }

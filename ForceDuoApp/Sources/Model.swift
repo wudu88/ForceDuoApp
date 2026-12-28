@@ -322,10 +322,11 @@ final class AppCatalog {
         var changes: [String: SDKVersion] = [:]
         for app in apps {
             let wanted = selection.contains(app.id)
-            if wanted, app.sdk < targetSDK, !isActuallyForced(app) || editedIDs.contains(app.id) {
-                // Newly switched on, or explicitly re-selected while drifted.
-                // An app already forced (by us or SDKShift) below target is
-                // not pending by default.
+            if wanted, app.sdk < targetSDK {
+                // Switch on but below target always needs a write: newly
+                // switched on, or drifted after an app update reset it
+                // (switch auto-on, "Re-apply needed"). One truth for the
+                // badge, the count, the pending list and Apply.
                 changes[app.id] = targetSDK
             } else if !wanted, let record = original(of: app), app.sdk != record.sdk, isActuallyForced(app) || app.sdk == targetSDK {
                 changes[app.id] = record.sdk
@@ -367,13 +368,24 @@ final class AppCatalog {
         let app: InstalledApp
         let desired: SDKVersion
         let isRestore: Bool
+        /// Restore target is a guess, not a recorded original.
+        let guessed: Bool
         var id: String { app.id }
+    }
+
+    /// True when restoring this app would write a guessed legacy
+    /// fallback: hand-marked with no real original seen, or forced
+    /// by us with the original never recorded.
+    func restoreIsGuessed(_ app: InstalledApp) -> Bool {
+        if let record = original(of: app) { return record.guessed }
+        return forced.contains(app.id)
     }
 
     var pendingItems: [PendingItem] {
         pendingChanges.compactMap { id, desired in
             apps.first { $0.id == id }.map {
-                PendingItem(app: $0, desired: desired, isRestore: desired != targetSDK)
+                PendingItem(app: $0, desired: desired, isRestore: desired != targetSDK,
+                            guessed: desired != targetSDK && restoreIsGuessed($0))
             }
         }.sorted { $0.app.name < $1.app.name }
     }
@@ -384,8 +396,30 @@ final class AppCatalog {
     func removePending(_ app: InstalledApp) {
         if canUnmarkLegacy(app) { unmarkLegacy(app) }
         editedIDs.remove(app.id)
-        if isActuallyForced(app) { selection.insert(app.id) } else { selection.remove(app.id) }
+        if pendingChanges[app.id] == targetSDK {
+            // Cancelling an enable/re-apply: switch off. For a drifted
+            // app that also means accepting its current SDK as the
+            // original and dropping the forced record, otherwise
+            // switching off would just queue a restore instead.
+            selection.remove(app.id)
+            if isActuallyForced(app) {
+                forced.remove(app.id)
+                originals[app.id] = OriginalSDK(sdk: app.sdk, container: app.container, guessed: false)
+                persist()
+            }
+        } else if isActuallyForced(app) {
+            selection.insert(app.id)
+        } else {
+            selection.remove(app.id)
+        }
         if pendingChanges.isEmpty { selectionEdited = false }
+    }
+
+    /// Clear the whole queue: every switch intent goes back to the
+    /// app's actual state, so pending empties and the count is 0.
+    func removeAllPending() {
+        for item in pendingItems { removePending(item.app) }
+        selectionEdited = false
     }
 
     func reload() async {
