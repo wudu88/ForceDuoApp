@@ -183,7 +183,9 @@ private enum StateStore {
 @MainActor
 @Observable
 final class AppCatalog {
-    var apps: [InstalledApp] = []
+    var apps: [InstalledApp] = [] {
+        didSet { refreshDerived() }
+    }
     var loading = false
     var applying = false
     var errorMessage: String?
@@ -192,18 +194,50 @@ final class AppCatalog {
     var engineLog = ""
     var icons: [String: UIImage] = [:]
 
-    /// What the user wants enabled (UI toggles).
-    var selection: Set<String> = []
+    /// What the user wants enabled (UI toggles). Until the user edits it,
+    /// this mirrors `forced` exactly: a forced app's switch is on, an
+    /// unforced app's is off, and there is nothing pending by default.
+    var selection: Set<String> = [] {
+        didSet { refreshDerived() }
+    }
     /// Apps the user has switched on, as persisted after a successful apply.
-    private(set) var forced: Set<String>
+    private(set) var forced: Set<String> {
+        didSet { refreshDerived() }
+    }
     /// Original SDK of each app before we touched it. Never dropped while that install exists.
-    private(set) var originals: [String: OriginalSDK]
+    private(set) var originals: [String: OriginalSDK] {
+        didSet { refreshDerived() }
+    }
 
     private var scannedBackups = ""
+    /// True once the user has flipped a switch (or select/deselect-all)
+    /// since the last load/apply. While false, selection is re-synced
+    /// from `forced` on every reload so the two can never drift apart
+    /// (the desync that showed 0 selected / 21 pending by default).
+    private var selectionEdited = false
+    private var editedIDs: Set<String> = []
 
     /// Observable mirror of SDKVersion.target so the UI refreshes on change.
     var targetSDK: SDKVersion = .target {
-        didSet { SDKVersion.target = targetSDK }
+        didSet {
+            SDKVersion.target = targetSDK
+            refreshDerived()
+        }
+    }
+
+    // Derived values, recomputed once when their inputs change (apps, selection,
+    // forced, originals, target) instead of on every view render. Views only read.
+    /// bundleID -> desired SDK for every record that has to change.
+    private(set) var pendingChanges: [String: SDKVersion] = [:]
+    private(set) var unknownTargetApps: [InstalledApp] = []
+    private var filterCounts: [AppFilter: Int] = [:]
+
+    private func refreshDerived() {
+        pendingChanges = computePendingChanges()
+        unknownTargetApps = apps.filter(canMarkLegacy)
+        filterCounts = Dictionary(uniqueKeysWithValues: AppFilter.allCases.map {
+            ($0, apps(for: $0, search: "").count)
+        })
     }
 
     init() {
@@ -218,10 +252,20 @@ final class AppCatalog {
         return record
     }
 
+    /// Actually forced right now, whoever forced it: in our forced set, or
+    /// sitting above a real (non-guessed) recorded original -- e.g. forced
+    /// by SDKShift, which never lands in our `forced` record. Switch
+    /// defaults and pending math follow this, not just our own record.
+    func isActuallyForced(_ app: InstalledApp) -> Bool {
+        if forced.contains(app.id) { return true }
+        guard let record = original(of: app), !record.guessed else { return false }
+        return app.sdk > record.sdk
+    }
+
     func status(of app: InstalledApp) -> AppStatus {
         if original(of: app) != nil || forced.contains(app.id) {
-            if app.sdk == targetSDK { return forced.contains(app.id) ? .forced : .revertPending }
-            if app.sdk < targetSDK { return forced.contains(app.id) ? .drifted : .legacy }
+            if app.sdk == targetSDK { return isActuallyForced(app) ? .forced : .revertPending }
+            if app.sdk < targetSDK { return isActuallyForced(app) ? .drifted : .legacy }
             return .native
         }
         return app.sdk >= targetSDK ? .native : .legacy
@@ -242,11 +286,10 @@ final class AppCatalog {
         app.sdk == targetSDK && original(of: app)?.guessed == true && !forced.contains(app.id)
     }
 
-    var unknownTargetApps: [InstalledApp] { apps.filter(canMarkLegacy) }
-
     func markLegacy(_ list: [InstalledApp]) {
         for app in list where canMarkLegacy(app) {
             originals[app.id] = OriginalSDK(sdk: .legacyFallback, container: app.container, guessed: true)
+            selectionEdited = true
             selection.remove(app.id)
         }
         persist()
@@ -273,20 +316,24 @@ final class AppCatalog {
         }
     }
 
-    func count(_ filter: AppFilter) -> Int { apps(for: filter, search: "").count }
+    func count(_ filter: AppFilter) -> Int { filterCounts[filter] ?? 0 }
 
-    /// bundleID -> desired SDK for every record that has to change.
-    var pendingChanges: [String: SDKVersion] {
+    private func computePendingChanges() -> [String: SDKVersion] {
         var changes: [String: SDKVersion] = [:]
         for app in apps {
             let wanted = selection.contains(app.id)
-            if wanted, app.sdk < targetSDK {
+            if wanted, app.sdk < targetSDK, !isActuallyForced(app) || editedIDs.contains(app.id) {
+                // Newly switched on, or explicitly re-selected while drifted.
+                // An app already forced (by us or SDKShift) below target is
+                // not pending by default.
                 changes[app.id] = targetSDK
-            } else if !wanted, let record = original(of: app), app.sdk != record.sdk, forced.contains(app.id) || app.sdk == targetSDK {
+            } else if !wanted, let record = original(of: app), app.sdk != record.sdk, isActuallyForced(app) || app.sdk == targetSDK {
                 changes[app.id] = record.sdk
             } else if !wanted, app.sdk == targetSDK, forced.contains(app.id), original(of: app) == nil {
                 changes[app.id] = .legacyFallback     // switched on by us, original never recorded
             }
+            // No record and sitting on target (unknown): never pending by
+            // default -- only the explicit mark-legacy action queues it.
         }
         return changes
     }
@@ -295,15 +342,51 @@ final class AppCatalog {
         Binding(
             get: { self.selection.contains(app.id) },
             set: { on in
+                self.selectionEdited = true
+                self.editedIDs.insert(app.id)
                 if on { self.selection.insert(app.id) } else { self.selection.remove(app.id) }
             })
     }
 
     func selectAllLegacy() {
-        for app in apps where status(of: app) == .legacy || status(of: app) == .drifted { selection.insert(app.id) }
+        selectionEdited = true
+        for app in apps where status(of: app) == .legacy || status(of: app) == .drifted {
+            selection.insert(app.id); editedIDs.insert(app.id)
+        }
     }
 
-    func deselectAll() { selection.removeAll() }
+    func deselectAll() {
+        selectionEdited = true
+        editedIDs.formUnion(selection)
+        selection.removeAll()
+    }
+
+    /// One queued change for the pending list: desired == target means
+    /// enable/change, anything lower means restore to the original.
+    struct PendingItem: Identifiable {
+        let app: InstalledApp
+        let desired: SDKVersion
+        let isRestore: Bool
+        var id: String { app.id }
+    }
+
+    var pendingItems: [PendingItem] {
+        pendingChanges.compactMap { id, desired in
+            apps.first { $0.id == id }.map {
+                PendingItem(app: $0, desired: desired, isRestore: desired != targetSDK)
+            }
+        }.sorted { $0.app.name < $1.app.name }
+    }
+
+    /// Remove one queued change: the switch intent goes back to the
+    /// app's actual state, so it drops out of pending and the count
+    /// follows. A hand-marked unknown app is unmarked instead.
+    func removePending(_ app: InstalledApp) {
+        if canUnmarkLegacy(app) { unmarkLegacy(app) }
+        editedIDs.remove(app.id)
+        if isActuallyForced(app) { selection.insert(app.id) } else { selection.remove(app.id) }
+        if pendingChanges.isEmpty { selectionEdited = false }
+    }
 
     func reload() async {
         loading = true
@@ -325,6 +408,7 @@ final class AppCatalog {
             apps = list
             reconcile()
             await recoverFromBackups()
+            if !selectionEdited { selection = Set(apps.filter(isActuallyForced).map(\.id)); editedIDs = [] }
             await loadIcons()
         case .failure(let error):
             errorMessage = error.localizedDescription
@@ -367,7 +451,9 @@ final class AppCatalog {
         let unknown = apps.filter { $0.sdk == targetSDK && original(of: $0) == nil }
         guard !unknown.isEmpty else { return }
         let containers = Dictionary(uniqueKeysWithValues: unknown.map { ($0.id, $0.container) })
-        let signature = FDEngine.shared.backupSignature() + "|" + containers.keys.sorted().joined(separator: ",")
+        // Directory listing off the main actor; the scan below already runs detached.
+        let backupSignature = await Task.detached { FDEngine.shared.backupSignature() }.value
+        let signature = backupSignature + "|" + containers.keys.sorted().joined(separator: ",")
         guard signature != scannedBackups else { return }
         scannedBackups = signature
         let found = await Task.detached { FDEngine.shared.backupSDKs(forContainers: containers) }.value
@@ -408,6 +494,9 @@ final class AppCatalog {
             // and the revert (or the force) then has to be applied again.
             for (id, version) in changes where version != targetSDK { forced.remove(id) }
             for (id, version) in changes where version == targetSDK { forced.insert(id) }
+            selectionEdited = false
+            editedIDs = []
+            selection = Set(apps.filter(isActuallyForced).map(\.id))
             persist()
             // Make lsd load the written cache right away; only SpringBoard is left to restart.
             await reloadLaunchServices()

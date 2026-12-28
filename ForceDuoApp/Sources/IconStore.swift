@@ -89,12 +89,17 @@ enum IconStore {
 extension AppCatalog {
     func loadIcons() async {
         let ids = apps.map(\.id).filter { icons[$0] == nil }
+        // Merge in batches: writing `icons` per icon re-renders the whole list
+        // (and toolbar) once per icon, which is what made taps stutter on load.
+        var cachedBatch: [String: UIImage] = [:]
         for id in ids {
-            if let image = IconStore.cached(id) { icons[id] = image }
+            if let image = IconStore.cached(id) { cachedBatch[id] = image }
         }
+        if !cachedBatch.isEmpty { icons.merge(cachedBatch) { _, new in new } }
         let remaining = ids.filter { icons[$0] == nil && !IconStore.recentlyMissed($0) }
         guard !remaining.isEmpty else { return }
         var misses: [String] = []
+        var batch: [String: UIImage] = [:]
         await withTaskGroup(of: (String, UIImage?).self) { group in
             var queue = remaining.makeIterator()
             for _ in 0..<6 {
@@ -102,12 +107,17 @@ extension AppCatalog {
                 group.addTask { (id, await IconStore.fetch(id)) }
             }
             while let (id, image) = await group.next() {
-                if let image { icons[id] = image } else { misses.append(id) }
+                if let image { batch[id] = image } else { misses.append(id) }
+                if batch.count >= 12 {
+                    icons.merge(batch) { _, new in new }
+                    batch.removeAll()
+                }
                 if let next = queue.next() {
                     group.addTask { (next, await IconStore.fetch(next)) }
                 }
             }
         }
+        if !batch.isEmpty { icons.merge(batch) { _, new in new } }
         IconStore.markMissed(misses)
     }
 }

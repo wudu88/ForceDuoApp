@@ -72,3 +72,7 @@
 "Versions from 27.0 to %@ are accepted. New writes use this target." = "Chấp nhận phiên bản từ 27.0 đến %@. Lần ghi mới dùng đích này.";
 "Enter a version from 27.0 to %@, like 27.1 or 27.3.1." = "Nhập phiên bản từ 27.0 đến %@, ví dụ 27.1 hoặc 27.3.1.";
 "Cancel" = "Hủy";
+"Pending changes" = "Thay đổi đang chờ";
+"To restore" = "Sẽ khôi phục";
+"To enable" = "Sẽ bật";
+"Remove" = "Xoá";

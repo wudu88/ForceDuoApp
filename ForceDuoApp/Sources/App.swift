@@ -577,8 +577,10 @@ struct AppRow: View {
                 if !app.storeSigned { Tag(text: Text("Sideload"), tint: .purple) }
                 Tag(text: Text(verbatim: "SDK \(app.sdk)"), tint: .secondary)
                 Tag(text: Text(status.label), tint: status.tint)
-                if wanted && app.sdk < catalog.targetSDK { Tag(text: Text(verbatim: "→ \(catalog.targetSDK)"), tint: .green) }
-                if !wanted && (status == .forced || status == .revertPending) { Tag(text: Text("→ original"), tint: .red) }
+                // Direction tags only after the user flips a switch:
+                // default rows show just SDK + status, no arrow.
+                if wanted && status == .legacy { Tag(text: Text(verbatim: "→ \(catalog.targetSDK)"), tint: .green) }
+                if !wanted && status == .forced { Tag(text: Text("→ original"), tint: .red) }
                 Spacer(minLength: 0)
             }
         }
@@ -634,15 +636,24 @@ struct AppIcon: View {
 struct ApplyBar: View {
     @Environment(AppCatalog.self) private var catalog
     @Binding var confirm: Bool
+    @State private var showPending = false
 
     var body: some View {
         let pending = catalog.pendingChanges
         HStack(spacing: 8) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(pending.isEmpty ? LocalizedStringKey("No changes") : LocalizedStringKey("\(pending.count) pending changes"))
-                    .font(.subheadline.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7)
-                Text("\(catalog.selection.count) apps selected").font(.caption).lineLimit(1).minimumScaleFactor(0.7).foregroundStyle(.secondary)
+            // Left text counts queued changes, not the selection:
+            // untouched = 0, switching a legacy app on or a forced
+            // app off each adds one. Tapping it opens the queue.
+            Button { showPending = true } label: {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(pending.isEmpty ? LocalizedStringKey("No changes") : LocalizedStringKey("\(pending.count) pending changes"))
+                        .font(.subheadline.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7)
+                    Text("\(pending.count) apps selected").font(.caption).lineLimit(1).minimumScaleFactor(0.7).foregroundStyle(.secondary)
+                }
+                .contentShape(.rect)
             }
+            .buttonStyle(.plain)
+            .sheet(isPresented: $showPending) { PendingSheet() }
             Spacer(minLength: 4)
             // Select-all lives here, not buried in the more menu.
             // Same spec as Apply: glass capsule, headline
@@ -698,6 +709,59 @@ struct ApplyBar: View {
         .padding(.leading, 16).padding(.trailing, 7).padding(.vertical, 7)
         .frame(maxWidth: .infinity)
         .glassEffect(.regular, in: .capsule)
+    }
+}
+
+/// Queued changes, grouped restore vs enable, each removable
+/// (removing reverts that switch intent to the actual state).
+struct PendingSheet: View {
+    @Environment(AppCatalog.self) private var catalog
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        let items = catalog.pendingItems
+        let restores = items.filter(\.isRestore)
+        let enables = items.filter { !$0.isRestore }
+        NavigationStack {
+            Group {
+                if items.isEmpty {
+                    ContentUnavailableView("No changes", systemImage: "checkmark.circle")
+                } else {
+                    List {
+                        if !restores.isEmpty {
+                            Section("To restore") { rows(restores) }
+                        }
+                        if !enables.isEmpty {
+                            Section("To enable") { rows(enables) }
+                        }
+                    }
+                }
+            }
+            .navigationTitle("Pending changes")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Close") { dismiss() }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func rows(_ items: [AppCatalog.PendingItem]) -> some View {
+        ForEach(items) { item in
+            HStack(spacing: 12) {
+                AppIcon(id: item.app.id, name: item.app.name)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(item.app.name).lineLimit(1)
+                    Text(verbatim: "SDK \(item.app.sdk) → \(item.desired)")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+                Spacer()
+                Button("Remove", role: .destructive) { catalog.removePending(item.app) }
+                    .buttonStyle(.bordered)
+            }
+        }
     }
 }
 

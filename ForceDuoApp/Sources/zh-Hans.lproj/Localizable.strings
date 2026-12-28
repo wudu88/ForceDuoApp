@@ -77,3 +77,7 @@
 "Versions from 27.0 to %@ are accepted. New writes use this target." = "可填 27.0 至 %@ 的版本，新写入使用该目标。";
 "Enter a version from 27.0 to %@, like 27.1 or 27.3.1." = "请输入 27.0 至 %@ 的版本，如 27.1 或 27.3.1。";
 "Cancel" = "取消";
+"Pending changes" = "待更改";
+"To restore" = "要恢复";
+"To enable" = "要更改";
+"Remove" = "移除";

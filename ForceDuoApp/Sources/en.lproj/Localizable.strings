@@ -77,3 +77,7 @@
 "Versions from 27.0 to %@ are accepted. New writes use this target." = "Versions from 27.0 to %@ are accepted. New writes use this target.";
 "Enter a version from 27.0 to %@, like 27.1 or 27.3.1." = "Enter a version from 27.0 to %@, like 27.1 or 27.3.1.";
 "Cancel" = "Cancel";
+"Pending changes" = "Pending changes";
+"To restore" = "To restore";
+"To enable" = "To enable";
+"Remove" = "Remove";
