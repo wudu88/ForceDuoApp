@@ -86,3 +86,8 @@
 "The write failed and could not be restored automatically. A backup is kept in Force Duo's Documents/Backups folder; please send this code to the developer (code %@)." = "Ghi thất bại và không tự khôi phục được. Bản sao lưu nằm trong thư mục Documents/Backups của Force Duo; hãy gửi mã này cho nhà phát triển (mã %@).";
 "The app cache could not be found. Restart the phone and try again; if it keeps happening, your iOS version may not be supported yet (code %@)." = "Không tìm thấy bộ nhớ đệm ứng dụng. Hãy khởi động lại máy và thử lại; nếu vẫn lặp lại, phiên bản iOS có thể chưa được hỗ trợ (mã %@).";
 "The draft copy could not be written. Check available storage, then try again (code %@)." = "Không ghi được bản nháp. Hãy kiểm tra dung lượng trống rồi thử lại (mã %@).";
+"Could not open the respring page. Use Respring in About instead." = "Không mở được trang respring. Hãy dùng nút Respring trong Giới thiệu.";
+"About" = "Giới thiệu";
+"My Homepage" = "Trang của tôi";
+"GitHub Repository" = "Kho GitHub";
+"Coolapk Profile" = "Trang Coolapk";

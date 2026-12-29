@@ -68,7 +68,6 @@
 "If something does not work, send this text to the developer. It contains short codes only, no personal data." = "如果有问题，把这段文字发给开发者。只有简短代码，没有个人数据。";
 "This copy of Force Duo was signed without App Groups. Sign it again with App Groups enabled (code %@)." = "这份 Force Duo 签名时没开 App Groups，请开启后重签（代码 %@）。";
 "Apps" = "应用";
-"Overview" = "概览";
 "Language" = "语言";
 "Search" = "搜索";
 "OK" = "好";
@@ -91,3 +90,8 @@
 "The write failed and could not be restored automatically. A backup is kept in Force Duo's Documents/Backups folder; please send this code to the developer (code %@)." = "写入失败且无法自动恢复，备份保存在 Force Duo 的 Documents/Backups 文件夹中，请把代码发给开发者（代码 %@）。";
 "The app cache could not be found. Restart the phone and try again; if it keeps happening, your iOS version may not be supported yet (code %@)." = "找不到应用缓存，请重启手机后重试；若反复出现，可能是当前系统版本暂不支持（代码 %@）。";
 "The draft copy could not be written. Check available storage, then try again (code %@)." = "无法写入草稿副本，请检查可用存储空间后重试（代码 %@）。";
+"Could not open the respring page. Use Respring in About instead." = "无法打开注销页面，请改用关于页里的注销按钮。";
+"About" = "关于";
+"My Homepage" = "我的主页";
+"GitHub Repository" = "GitHub 仓库";
+"Coolapk Profile" = "酷安主页";

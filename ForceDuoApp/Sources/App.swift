@@ -90,6 +90,7 @@ struct RootView: View {
     @AppStorage("FDAppLanguage") private var language = "zh-Hans"
     @State private var filter: AppFilter = .legacy
     @State private var tab = 0
+    @State private var respringAfterResultDismissal = false
 
     var body: some View {
         TabView(selection: $tab) {
@@ -101,7 +102,7 @@ struct RootView: View {
             NavigationStack {
                 OverviewView(filter: $filter, tab: $tab, language: $language)
             }
-            .tabItem { Label("Overview", systemImage: "iphone.gen3.radiowaves.left.and.right") }
+            .tabItem { Label("About", systemImage: "info.circle") }
             .tag(1)
         }
         .simultaneousGesture(
@@ -117,8 +118,21 @@ struct RootView: View {
         } message: {
             Text(catalog.errorMessage ?? "")
         }
-        .sheet(isPresented: Binding(get: { catalog.resultMessage != nil }, set: { if !$0 { catalog.resultMessage = nil } })) {
-            ResultSheet(message: catalog.resultMessage ?? "")
+        .sheet(isPresented: Binding(get: { catalog.resultMessage != nil }, set: { if !$0 { catalog.resultMessage = nil } }), onDismiss: {
+            guard respringAfterResultDismissal else { return }
+            respringAfterResultDismissal = false
+            // Present from the root only after the result sheet has fully
+            // dismissed: presenting from the sheet itself could silently
+            // no-op (tap did nothing, no black respring page), while the
+            // Overview button presenting from the root worked.
+            LiveApplySection.respring {
+                catalog.errorMessage = fdLocalized("Could not open the respring page. Use Respring in About instead.")
+            }
+        }) {
+            ResultSheet(message: catalog.resultMessage ?? "") {
+                respringAfterResultDismissal = true
+                catalog.resultMessage = nil
+            }
                 .environment(\.locale, Locale(identifier: language))
         }
         .environment(\.locale, Locale(identifier: language))
@@ -156,7 +170,7 @@ struct LanguageMenuButton: View {
     }
 }
 
-// MARK: - Overview tab
+// MARK: - About tab
 
 struct OverviewView: View {
     @Environment(AppCatalog.self) private var catalog
@@ -202,6 +216,12 @@ struct OverviewView: View {
                     ScrollView { LiveApplySection().padding() }.navigationTitle("Without restarting")
                 }
             }
+            Section("My Homepage") {
+                HomeLinkRow(icon: "github-mark", title: "GitHub Repository", value: "wudu88/ForceDuoApp",
+                            url: "https://github.com/wudu88/ForceDuoApp")
+                HomeLinkRow(icon: "coolapk-icon", title: "Coolapk Profile", value: "我要De飞翔",
+                            url: "http://www.coolapk.com/u/35623996")
+            }
             Section("Credits") {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(verbatim: "hotd0g").font(.subheadline.monospaced().weight(.semibold))
@@ -224,6 +244,45 @@ struct OverviewView: View {
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) { LanguageMenuButton(language: $language) }
                 .sharedBackgroundVisibility(.hidden)
+        }
+    }
+}
+
+struct HomeLinkRow: View {
+    let icon: String
+    let title: LocalizedStringKey
+    let value: String
+    let url: String
+    var body: some View {
+        Link(destination: URL(string: url)!) {
+            HStack(spacing: 12) {
+                Group {
+                    if icon == "github-mark" {
+                        // Transparent template mark: primary renders black in
+                        // light mode and white in dark mode automatically.
+                        Image(icon)
+                            .renderingMode(.template)
+                            .resizable()
+                            .scaledToFit()
+                            .foregroundStyle(.primary)
+                    } else {
+                        Image(icon)
+                            .resizable()
+                            .scaledToFit()
+                    }
+                }
+                .frame(width: 30, height: 30)
+                .clipShape(.rect(cornerRadius: 8))
+                Text(title).foregroundStyle(.green)
+                Spacer()
+                Text(verbatim: value)
+                    .foregroundStyle(.blue)
+                    .lineLimit(1)
+                Image(systemName: "arrow.up.right")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.blue)
+            }
+            .contentShape(Rectangle())
         }
     }
 }
@@ -791,10 +850,9 @@ struct PendingSheet: View {
 struct ResultSheet: View {
     @AppStorage("FDAppLanguage") private var language = "zh-Hans"
     let message: String
+    let onRespring: () -> Void
     @Environment(AppCatalog.self) private var catalog
     @Environment(\.dismiss) private var dismiss
-    // Probe: actual rendered global frames of Respring (left) and
-    // X (right) in the self-laid-out top row.
     // Layout follows Duyue reader sheets (BookmarkVC /
     // ManageGroupVC in liuyue main.m): no NavigationStack /
     // toolbar at all -- on Duo the nav bar squeezes bar items
@@ -806,32 +864,6 @@ struct ResultSheet: View {
     var body: some View {
         NavigationStack {
         VStack(spacing: 0) {
-            HStack(alignment: .center, spacing: 12) {
-                if catalog.reloadSucceeded {
-                    Button {
-                        LiveApplySection.respring()
-                    } label: {
-                        // Glass on the label itself, like the floating
-                        // Select/Apply buttons: .glassProminent adds its
-                        // own padding and rendered taller than 48pt.
-                        HStack(spacing: 4) {
-                            Image(systemName: "sparkles")
-                            Text("Respring")
-                        }
-                        .font(.body.weight(.semibold))
-                        .foregroundStyle(.white)
-                        .fixedSize(horizontal: true, vertical: false)
-                        .padding(.horizontal, 18)
-                        .frame(height: 48)
-                        .glassEffect(.regular.tint(.blue).interactive(), in: .capsule)
-                    }
-                    .buttonStyle(.plain)
-                }
-                Spacer(minLength: 0)
-            }
-            .frame(height: 48)
-            .padding(.horizontal, 16)
-            .padding(.top, 16)
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     Label("Done", systemImage: "checkmark.seal.fill")
@@ -843,6 +875,7 @@ struct ResultSheet: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding()
+                .padding(.top, 64)
             }
         }
         // Manual top row from the sheet's own top edge (Duyue
@@ -854,6 +887,33 @@ struct ResultSheet: View {
                 Button(role: .close) { dismiss() }
             }
         }
+        }
+        .overlay(alignment: .topLeading) {
+          Group {
+        if catalog.reloadSucceeded {
+            Button {
+                onRespring()
+            } label: {
+                HStack(spacing: 4) {
+                    Image(systemName: "sparkles")
+                    Text("Respring")
+                }
+                .font(.body.weight(.semibold))
+                .fixedSize(horizontal: true, vertical: false)
+                .padding(.horizontal, 18)
+                .frame(height: 34)
+                .contentShape(.capsule)
+            }
+            // Same system prominent button as Overview's working
+            // Respring button. The previous plain button with an
+            // interactive glass label had a different hit area /
+            // layering in the sheet and taps could do nothing.
+            .buttonStyle(.borderedProminent)
+            .buttonBorderShape(.capsule)
+        }
+          }
+          .padding(.leading, 16)
+          .padding(.top, 16)
         }
         .environment(\.locale, Locale(identifier: language))
         .presentationDetents([.medium, .large])
@@ -881,7 +941,9 @@ struct LiveApplySection: View {
                 Text(text).font(.footnote).foregroundStyle(catalog.reloadSucceeded ? .green : .orange).textSelection(.enabled)
             }
             Button {
-                LiveApplySection.respring()
+                LiveApplySection.respring {
+                    catalog.errorMessage = fdLocalized("Could not open the respring page. Use Respring in About instead.")
+                }
             } label: {
                 Label("2. Respring", systemImage: "sparkles")
             }
@@ -890,12 +952,20 @@ struct LiveApplySection: View {
         }
     }
 
-    static func respring() {
+    static func respring(onFailure: @escaping () -> Void = {}) {
         let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first { $0.activationState == .foregroundActive }
             ?? UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
-        guard var host = scene?.windows.first(where: \.isKeyWindow)?.rootViewController ?? scene?.windows.first?.rootViewController else { return }
-        while let presented = host.presentedViewController { host = presented }
-        respring_present(host)
+        // Always present from the root view controller, the same path as
+        // Overview. Never walk to the topmost presented controller: from
+        // the result sheet that presentation could silently do nothing.
+        guard let host = scene?.windows.first(where: \.isKeyWindow)?.rootViewController ?? scene?.windows.first?.rootViewController,
+              host.presentedViewController == nil else {
+            onFailure()
+            return
+        }
+        respring_present(host) { presented in
+            if !presented { onFailure() }
+        }
     }
 }
 

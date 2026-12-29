@@ -68,7 +68,6 @@
 "If something does not work, send this text to the developer. It contains short codes only, no personal data." = "If something does not work, send this text to the developer. It contains short codes only, no personal data.";
 "This copy of Force Duo was signed without App Groups. Sign it again with App Groups enabled (code %@)." = "This copy of Force Duo was signed without App Groups. Sign it again with App Groups enabled (code %@).";
 "Apps" = "Apps";
-"Overview" = "Overview";
 "Language" = "Language";
 "Search" = "Search";
 "OK" = "OK";
@@ -91,3 +90,8 @@
 "The write failed and could not be restored automatically. A backup is kept in Force Duo's Documents/Backups folder; please send this code to the developer (code %@)." = "The write failed and could not be restored automatically. A backup is kept in Force Duo's Documents/Backups folder; please send this code to the developer (code %@).";
 "The app cache could not be found. Restart the phone and try again; if it keeps happening, your iOS version may not be supported yet (code %@)." = "The app cache could not be found. Restart the phone and try again; if it keeps happening, your iOS version may not be supported yet (code %@).";
 "The draft copy could not be written. Check available storage, then try again (code %@)." = "The draft copy could not be written. Check available storage, then try again (code %@).";
+"Could not open the respring page. Use Respring in About instead." = "Could not open the respring page. Use Respring in About instead.";
+"About" = "About";
+"My Homepage" = "My Homepage";
+"GitHub Repository" = "GitHub Repository";
+"Coolapk Profile" = "Coolapk Profile";
